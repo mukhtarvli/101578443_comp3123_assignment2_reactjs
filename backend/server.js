@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const express = require("express");
 const helmet = require("helmet");
+const cors = require("cors");
 const connectDB = require("./config/db");
 const userRoutes = require("./routes/userRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
@@ -12,12 +13,29 @@ const requestLogger = require("./middleware/requestLogger");
 
 const app = express();
 const PORT = process.env.PORT || 8081;
+const CORS_ORIGIN = process.env.CORS_ORIGIN;
+
+// Require an explicit frontend origin
+if (!CORS_ORIGIN || CORS_ORIGIN === "*") {
+  throw new Error("CORS_ORIGIN must specify your frontend origin");
+}
 
 // Add HTTP security headers
 app.use(helmet());
 
-// Log requests, including JSON parsing failures
+// Log requests, including preflight and JSON parsing failures
 app.use(requestLogger);
+
+// Allow the configured frontend to read API responses
+// Application-level CORS also handles OPTIONS preflight requests
+app.use(
+  cors({
+    origin: CORS_ORIGIN,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Retry-After", "RateLimit", "RateLimit-Policy"],
+  })
+);
 
 // Parse JSON before processing routes
 app.use(express.json());

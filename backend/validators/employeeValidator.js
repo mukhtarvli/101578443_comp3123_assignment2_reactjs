@@ -1,6 +1,5 @@
 const { body, param, query } = require("express-validator");
 
-
 // Fields clients are allowed to provide
 const employeeFields = [
   "first_name",
@@ -101,9 +100,41 @@ const deleteEmployeeValidation = [
     .withMessage("Invalid employee ID"),
 ];
 
+// Validate GET /employees/search?department=...&position=...
+const searchEmployeeValidation = [
+  query().custom((value) => {
+    const allowedFields = ["department", "position"];
+    const providedFields = Object.keys(value);
+
+    // Only department and position are accepted
+    if (providedFields.some((key) => !allowedFields.includes(key))) {
+      throw new Error("Search accepts only department and position");
+    }
+
+    // Require at least one search filter
+    if (providedFields.length === 0) {
+      throw new Error("Provide a department or position to search");
+    }
+
+    return true;
+  }),
+
+  // Reject arrays, objects, blank text and overly long filters
+  ...["department", "position"].map((field) =>
+    query(field)
+      .optional()
+      .isString()
+      .withMessage(`${field} must be text`)
+      .bail()
+      .trim()
+      .isLength({ min: 1, max: 100 })
+      .withMessage(`${field} must contain 1–100 characters`)
+  ),
+];
 
 module.exports = {
   employeeValidation,
   employeeIdValidation,
   deleteEmployeeValidation,
+  searchEmployeeValidation,
 };

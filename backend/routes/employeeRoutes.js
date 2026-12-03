@@ -5,6 +5,7 @@ const employeeOwnership = require("../middleware/employeeOwnership");
 const {
   createEmployee,
   getEmployees,
+  searchEmployees,
   getEmployeeById,
   updateEmployee,
   deleteEmployee,
@@ -14,6 +15,7 @@ const {
   employeeValidation,
   employeeIdValidation,
   deleteEmployeeValidation,
+  searchEmployeeValidation,
 } = require("../validators/employeeValidator");
 
 const { validateRequest } = require("../validators/userValidator");
@@ -25,6 +27,15 @@ router.use(authenticate);
 
 // List the authenticated user's employees
 router.get("/employees", getEmployees);
+
+// Search only the authenticated user's employees
+// Keep this route before /employees/:eid
+router.get(
+  "/employees/search",
+  searchEmployeeValidation,
+  validateRequest,
+  searchEmployees
+);
 
 // Validate and create an employee
 router.post(

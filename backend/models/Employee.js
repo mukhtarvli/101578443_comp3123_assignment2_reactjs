@@ -54,6 +54,14 @@ const employeeSchema = new mongoose.Schema(
       maxlength: 100,
     },
 
+    // Store the uploaded image path or URL, not the image bytes
+    // The backend sets this value after validating the upload
+    profile_picture: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
     // Link this employee to the user who created it
     user: {
       type: mongoose.Schema.Types.ObjectId,

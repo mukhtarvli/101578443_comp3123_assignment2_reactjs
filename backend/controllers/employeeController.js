@@ -1,5 +1,10 @@
 const Employee = require("../models/Employee");
 
+// Escape special characters so search input is treated as literal text
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 // Create an employee owned by the authenticated user
 async function createEmployee(req, res, next) {
   try {
@@ -42,6 +47,44 @@ async function getEmployees(req, res, next) {
       user: req.user._id,
     });
 
+    return res.status(200).json({
+      employees,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Search only employees owned by the authenticated user
+// Run searchEmployeeValidation and validateRequest before this handler
+async function searchEmployees(req, res, next) {
+  try {
+    const { department, position } = req.query;
+
+    // Always restrict results to the authenticated user
+    const filter = {
+      user: req.user._id,
+    };
+
+    // Escape regex characters and enable case-insensitive matching
+    if (typeof department === "string" && department.trim()) {
+      filter.department = {
+        $regex: escapeRegex(department.trim()),
+        $options: "i",
+      };
+    }
+
+    if (typeof position === "string" && position.trim()) {
+      filter.position = {
+        $regex: escapeRegex(position.trim()),
+        $options: "i",
+      };
+    }
+
+    // Both filters must match when both are supplied
+    const employees = await Employee.find(filter);
+
+    // No matches returns 200 with an empty employees array
     return res.status(200).json({
       employees,
     });
@@ -140,10 +183,10 @@ async function deleteEmployee(req, res, next) {
   }
 }
 
-
 module.exports = {
   createEmployee,
   getEmployees,
+  searchEmployees,
   getEmployeeById,
   updateEmployee,
   deleteEmployee,
