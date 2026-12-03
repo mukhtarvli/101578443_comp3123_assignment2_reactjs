@@ -3,6 +3,11 @@ const authenticate = require("../middleware/authMiddleware");
 const employeeOwnership = require("../middleware/employeeOwnership");
 
 const {
+  uploadProfilePicture,
+  processProfilePicture,
+} = require("../middleware/uploadProfilePicture");
+
+const {
   createEmployee,
   getEmployees,
   searchEmployees,
@@ -37,11 +42,14 @@ router.get(
   searchEmployees
 );
 
-// Validate and create an employee
+// Parse the optional picture and employee fields,
+// validate the fields, then process the image
 router.post(
   "/employees",
+  uploadProfilePicture,
   employeeValidation,
   validateRequest,
+  processProfilePicture,
   createEmployee
 );
 
@@ -54,13 +62,17 @@ router.get(
   getEmployeeById
 );
 
-// Update an employee after validation and ownership checks
+// Check the ID and ownership before accepting an upload
+// Validate all employee fields before processing the image
 router.put(
   "/employees/:eid",
   employeeIdValidation,
-  employeeValidation,
   validateRequest,
   employeeOwnership,
+  uploadProfilePicture,
+  employeeValidation,
+  validateRequest,
+  processProfilePicture,
   updateEmployee
 );
 

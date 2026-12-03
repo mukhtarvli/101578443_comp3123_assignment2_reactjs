@@ -11,6 +11,10 @@ const errorHandler = require("./middleware/errorHandler");
 const logger = require("./utils/logger");
 const requestLogger = require("./middleware/requestLogger");
 
+const {
+  UPLOAD_DIRECTORY,
+} = require("./utils/profilePictureStorage");
+
 const app = express();
 const PORT = process.env.PORT || 8081;
 const CORS_ORIGIN = process.env.CORS_ORIGIN;
@@ -27,7 +31,6 @@ app.use(helmet());
 app.use(requestLogger);
 
 // Allow the configured frontend to read API responses
-// Application-level CORS also handles OPTIONS preflight requests
 app.use(
   cors({
     origin: CORS_ORIGIN,
@@ -39,6 +42,18 @@ app.use(
 
 // Parse JSON before processing routes
 app.use(express.json());
+
+// Serve stored profile pictures
+// Allow images to be displayed by the frontend on another origin
+app.use(
+  "/uploads",
+  helmet.crossOriginResourcePolicy({ policy: "cross-origin" }),
+  express.static(UPLOAD_DIRECTORY, {
+    dotfiles: "ignore",
+    index: false,
+    redirect: false,
+  })
+);
 
 // Health check: confirms the API is running
 app.get("/health", (req, res) => {
@@ -63,7 +78,7 @@ app.use("/api/v1", async (req, res, next) => {
 app.use("/api/v1/user", userRoutes);
 app.use("/api/v1/emp", employeeRoutes);
 
-// Return JSON for unknown routes
+// Return JSON for unknown routes and missing images
 app.use((req, res) => {
   res.status(404).json({
     error: "Route not found",
@@ -73,7 +88,7 @@ app.use((req, res) => {
 // Centralized error handling must follow the routes
 app.use(errorHandler);
 
-// Start a local server when running node server.js
+// Start the server locally or inside Docker
 async function startServer() {
   try {
     await connectDB();
@@ -101,13 +116,13 @@ async function startServer() {
   } catch (error) {
     logger("database_connection_failed");
     console.error(
-      "Database connection failed. Check your environment and Atlas access settings."
+      "Database connection failed. Check your environment and database access settings."
     );
     process.exitCode = 1;
   }
 }
 
-// Vercel handles incoming requests using the exported app
+// Start when executed directly; export the app for other uses
 if (require.main === module && process.env.VERCEL !== "1") {
   startServer();
 }

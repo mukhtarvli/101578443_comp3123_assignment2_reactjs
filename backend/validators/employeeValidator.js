@@ -1,6 +1,7 @@
 const { body, param, query } = require("express-validator");
 
-// Fields clients are allowed to provide
+// Text fields clients are allowed to provide
+// The picture file is handled separately by Multer
 const employeeFields = [
   "first_name",
   "last_name",
@@ -24,10 +25,11 @@ function requiredText(field, maxLength) {
 
 // Used for employee creation and full updates
 const employeeValidation = [
-  // Reject unexpected fields, including a client-supplied owner
+  // Reject unexpected fields, including client-supplied ownership
+  // and client-supplied picture paths
   body().custom((value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error("Request body must be a JSON object");
+      throw new Error("Request body must contain employee fields");
     }
 
     const hasUnexpectedFields = Object.keys(value).some(
@@ -54,19 +56,37 @@ const employeeValidation = [
     .trim()
     .isLength({ max: 254 })
     .withMessage("Email is too long")
+    .bail()
     .isEmail()
     .withMessage("Enter a valid email address")
     .toLowerCase(),
 
-  // Require a JSON number, not a string such as "50000"
+  // Multipart fields arrive as strings; JSON salaries must be numbers
   body("salary")
-    .custom(
-      (value) =>
+    .custom((value, { req }) => {
+      if (req.is("multipart/form-data")) {
+        // Reject arrays, objects, empty values and non-decimal text
+        if (
+          typeof value !== "string" ||
+          !/^\d+(?:\.\d+)?$/.test(value.trim())
+        ) {
+          return false;
+        }
+
+        const salary = Number(value.trim());
+        return Number.isFinite(salary) && salary > 0;
+      }
+
+      return (
         typeof value === "number" &&
         Number.isFinite(value) &&
         value > 0
-    )
-    .withMessage("Salary must be a positive number"),
+      );
+    })
+    .withMessage("Salary must be a positive number")
+    .bail()
+    // Convert only after successful validation
+    .customSanitizer((value) => Number(value)),
 
   // Require a real calendar date in YYYY-MM-DD format
   body("date_of_joining")
@@ -90,7 +110,7 @@ const employeeIdValidation = [
     .withMessage("Invalid employee ID"),
 ];
 
-// Validate the query parameter used by DELETE /employees?eid=...
+// Validate DELETE /employees?eid=...
 const deleteEmployeeValidation = [
   query("eid")
     .isString()
@@ -106,12 +126,10 @@ const searchEmployeeValidation = [
     const allowedFields = ["department", "position"];
     const providedFields = Object.keys(value);
 
-    // Only department and position are accepted
     if (providedFields.some((key) => !allowedFields.includes(key))) {
       throw new Error("Search accepts only department and position");
     }
 
-    // Require at least one search filter
     if (providedFields.length === 0) {
       throw new Error("Provide a department or position to search");
     }
